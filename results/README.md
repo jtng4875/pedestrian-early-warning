@@ -37,7 +37,7 @@ The pilot training sample contained 144 official train images, with 114 for fitt
 
 The first attempt changed the 80-class model to a one-class head and performed poorly. The next two runs kept the original label layout. Synthetic rain darkened the scene and added seeded streaks to a fixed subset of fitting images. These comparisons use identical pilot validation images and a fixed confidence threshold. Reproduce the initial attempt with commit `8b3e05f`. For the later pilots use `python prepare.py train --per-cell 24`, then `python train.py --output artifacts/transfer` or add `--rain-augment` with a different output directory.
 
-The independent 640 px annotation command was also exercised on BDD image `b29c2372-b53a797c.jpg`. Across the eight road classes it returned 8 boxes at confidence 0.25 and 6 at 0.50. The November progress report used a different street photo.
+The independent 640 px annotation command was also exercised on BDD image `b29c2372-b53a797c.jpg`. Across the eight road classes it returned 8 boxes at confidence 0.25 and 6 at 0.50. The November progress report used a different street photo. [Annotated BDD frame](annotation/b29c2372-b53a797c.jpg) · [0.25 threshold boxes](annotation/confidence-025.csv) · [0.50 threshold boxes](annotation/confidence-050.csv)
 
 [Pretrained pilot](baseline/conditions.csv) · [Initial attempt](initial-tune/conditions.csv) · [COCO-label transfer](transfer/conditions.csv) · [Rain augmentation](rain/conditions.csv)
 
