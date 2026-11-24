@@ -1,0 +1,5 @@
+track,first_visible,raw_frame,confirmed_frame,raw_distance_m,confirmed_distance_m,raw_latency_s,confirmed_latency_s
+0_1_3b,0,38,57,11.772,10.909,1.2679,1.9019
+0_1_2b,0,0,2,6.798,6.804,0.0,0.0667
+0_1_4,383,562,,22.202,,5.9726,
+0_1_2,531,,,,,,
