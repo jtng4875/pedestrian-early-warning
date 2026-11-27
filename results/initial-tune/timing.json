@@ -1,0 +1,19 @@
+{
+  "fit_images": 114,
+  "development_images": 30,
+  "phases": [
+    {
+      "phase": "head",
+      "epochs": 1,
+      "frozen": 22,
+      "seconds": 16.57
+    },
+    {
+      "phase": "unfreeze",
+      "epochs": 1,
+      "frozen": 10,
+      "seconds": 21.61
+    }
+  ],
+  "checkpoint": "unfreeze/weights/best.pt"
+}

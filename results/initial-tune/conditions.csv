@@ -1,0 +1,7 @@
+weather,light,images,tp,fp,fn,precision,recall,median_distance_m,median_warning_s
+clear,daytime,40,0,941,43,0.0,0.0,,
+clear,night,40,0,1009,26,0.0,0.0,,
+rainy,daytime,40,0,893,40,0.0,0.0,,
+rainy,night,40,0,866,22,0.0,0.0,,
+snowy,daytime,40,0,868,65,0.0,0.0,,
+snowy,night,40,0,893,35,0.0,0.0,,
