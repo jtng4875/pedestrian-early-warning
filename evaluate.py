@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -16,6 +17,10 @@ def ratio(a, b):
 def evaluate(args):
     model = load_detector(args.weights)
     records = json.loads(args.manifest.read_text())
+    if args.exclude_images:
+        with args.exclude_images.open() as source:
+            excluded = {row["name"] for row in csv.DictReader(source)}
+        records = [row for row in records if row["name"] not in excluded]
     if not records:
         raise ValueError("Manifest has no images")
     counts = defaultdict(lambda: dict(images=0, tp=0, fp=0, fn=0, distances=[]))
@@ -56,6 +61,7 @@ def evaluate(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", type=Path, default=Path("data/val/manifest.json"))
+    parser.add_argument("--exclude-images", type=Path)
     parser.add_argument("--weights", default="weights/yolov8n.pt")
     parser.add_argument("--conf", type=float, default=0.25)
     parser.add_argument("--size", type=int, default=512)
