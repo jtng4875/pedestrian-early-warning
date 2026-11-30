@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 import yaml
 
-from vision import load_detector
+from vision import load_detector, write_csv
 
 
 def add_rain(image, seed):
@@ -30,10 +30,20 @@ def prepare_training(manifest, output, names, rain):
     for row in json.loads(manifest.read_text()):
         groups[row["weather"], row["light"]].append(row)
     train_count = dev_count = 0
+    assignments = []
     for rows in groups.values():
         rows.sort(key=lambda row: hashlib.sha256(row["name"].encode()).digest())
         for index, row in enumerate(rows):
             partition = "dev" if index % 5 == 0 else "fit"
+            assignments.append(
+                dict(
+                    name=row["name"],
+                    split=partition,
+                    weather=row["weather"],
+                    light=row["light"],
+                    pedestrians=len(row["boxes"]),
+                )
+            )
             images = output / "images" / partition
             labels = output / "labels" / partition
             images.mkdir(parents=True, exist_ok=True)
@@ -64,6 +74,11 @@ def prepare_training(manifest, output, names, rain):
             train_count += partition == "fit"
     config = dict(
         path=str(output.resolve()), train="images/fit", val="images/dev", names=names
+    )
+    write_csv(
+        output / "assignments.csv",
+        ["name", "split", "weather", "light", "pedestrians"],
+        sorted(assignments, key=lambda row: row["name"]),
     )
     path = output / "dataset.yaml"
     path.write_text(yaml.safe_dump(config))
