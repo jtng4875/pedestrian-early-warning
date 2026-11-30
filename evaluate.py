@@ -1,7 +1,8 @@
 import argparse
 import csv
 import json
-from collections import defaultdict
+from bisect import bisect_right
+from collections import Counter, defaultdict
 from pathlib import Path
 from statistics import median
 
@@ -24,6 +25,7 @@ def evaluate(args):
     if not records:
         raise ValueError("Manifest has no images")
     counts = defaultdict(lambda: dict(images=0, tp=0, fp=0, fn=0, distances=[]))
+    range_counts = defaultdict(Counter)
     details = []
     for row in records:
         image = cv2.imread(str(args.manifest.parent / "images" / row["name"]))
@@ -31,6 +33,12 @@ def evaluate(args):
             raise ValueError(f"Missing image {row['name']}")
         detections = detect(model, image, args.conf, args.size)
         pairs, missed = match(detections, row["boxes"])
+        missed_set = set(missed)
+        for i, truth in enumerate(row["boxes"]):
+            band = bisect_right([10, 20, 40], range_metres(truth, image.shape[1]))
+            tally = range_counts[row["weather"], row["light"], band]
+            tally["labeled"] += 1
+            tally["matched"] += i not in missed_set
         cell = counts[row["weather"], row["light"]]
         cell["images"] += 1
         cell["fn"] += len(missed)
@@ -76,6 +84,21 @@ def evaluate(args):
                 median_warning_s=ratio(middle, 13.4112) if middle is not None else None,
             )
         )
+    range_rows = []
+    for weather, light in sorted(counts):
+        for band, name in enumerate(["0-10", "10-20", "20-40", "40+"]):
+            tally = range_counts[weather, light, band]
+            range_rows.append(
+                dict(
+                    weather=weather,
+                    light=light,
+                    range_m=name,
+                    labeled=tally["labeled"],
+                    matched=tally["matched"],
+                    recall=ratio(tally["matched"], tally["labeled"]),
+                )
+            )
+    write_csv(args.output / "recall_by_range.csv", range_rows[0].keys(), range_rows)
     write_csv(args.output / "conditions.csv", groups[0].keys(), groups)
     write_csv(
         args.output / "detections.csv",
