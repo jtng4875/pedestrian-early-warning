@@ -1,10 +1,12 @@
 import argparse
+import subprocess
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
 import cv2
+import imageio_ffmpeg
 import numpy as np
 
 from vision import detect, load_detector, match, range_metres, write_csv
@@ -64,21 +66,21 @@ def paint(view, box, label, color):
 
 def panel(image, title):
     h, w = image.shape[:2]
-    view = cv2.resize(image, (640, round(640 * h / w)))
+    view = cv2.resize(image, (640, 2 * round(320 * h / w)))
     cv2.rectangle(view, (0, 0), (640, 36), (30, 30, 30), -1)
     cv2.putText(view, title, (12, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (255, 255, 255), 1, cv2.LINE_AA)
     return view
 
 
-def render(args):
-    model = load_detector(args.weights)
-    tracks = TrackHistory(args.window)
-    truth = visible_tracks(args.annotations)
-    capture = cv2.VideoCapture(str(args.video))
+def render(video, annotations, weights, window, output):
+    model = load_detector(weights)
+    tracks = TrackHistory(window)
+    truth = visible_tracks(annotations)
+    capture = cv2.VideoCapture(str(video))
     fps = capture.get(cv2.CAP_PROP_FPS)
     if not capture.isOpened() or fps <= 0:
-        raise ValueError(f"Cannot read video or frame rate from {args.video}")
-    args.output.mkdir(parents=True, exist_ok=True)
+        raise ValueError(f"Cannot read video or frame rate from {video}")
+    output.mkdir(parents=True, exist_ok=True)
     writer = None
     starts = {}
     events = []
@@ -90,8 +92,8 @@ def render(args):
                 break
             width = frame.shape[1]
             tracked = tracks.update(detect(model, frame))
-            annotations = truth[frame_index]
-            for identity, _ in annotations:
+            frame_labels = truth[frame_index]
+            for identity, _ in frame_labels:
                 starts.setdefault(identity, dict(track=identity, first_visible=frame_index, raw_frame=None, confirmed_frame=None,
                                                   raw_distance_m=None, confirmed_distance_m=None))
             raw_view = frame.copy()
@@ -107,19 +109,19 @@ def render(args):
                     detections.append((score, coords))
                     events.append(dict(frame=frame_index, seconds=round(frame_index/fps, 4), mode=mode, track=key,
                                        score=round(score, 4), range_m=round(distance, 3)))
-                pairs, _ = match(detections, [box for _, box in annotations])
+                pairs, _ = match(detections, [box for _, box in frame_labels])
                 for _, coords, matched in pairs:
                     if matched is None:
                         continue
-                    record = starts[annotations[matched][0]]
+                    record = starts[frame_labels[matched][0]]
                     if record[mode + "_frame"] is None:
                         record[mode + "_frame"] = frame_index
                         record[mode + "_distance_m"] = round(range_metres(coords, width), 3)
             composed = np.hstack([panel(raw_view, "YOLOv8n | raw detections"),
-                                  panel(smooth_view, f"{args.window}-frame confirmation | estimated range at 30 mph")])
+                                  panel(smooth_view, f"{window}-frame confirmation | estimated range at 30 mph")])
             if writer is None:
                 h, w = composed.shape[:2]
-                writer = cv2.VideoWriter(str(args.output / "comparison.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+                writer = cv2.VideoWriter(str(output / "render.tmp.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
                 if not writer.isOpened():
                     raise RuntimeError("Could not open the MP4 writer")
             writer.write(composed)
@@ -130,16 +132,22 @@ def render(args):
             writer.release()
     if frame_index == 0:
         raise ValueError("Video contained no readable frames")
-    if args.annotations and max(truth, default=-1) >= frame_index:
+    if annotations and max(truth, default=-1) >= frame_index:
         raise ValueError("Annotations extend past the end of the decoded video")
+    converted = output / "comparison.tmp.mp4"
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", "-i",
+                    str(output / "render.tmp.mp4"), "-an", "-c:v", "libx264", "-crf", "23",
+                    "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(converted)], check=True)
+    converted.replace(output / "comparison.mp4")
+    (output / "render.tmp.mp4").unlink()
     for record in starts.values():
         for mode in ("raw", "confirmed"):
             first = record[mode + "_frame"]
             record[mode + "_latency_s"] = round((first-record["first_visible"])/fps, 4) if first is not None else None
-    write_csv(args.output / "timeline.csv", ["frame", "seconds", "mode", "track", "score", "range_m"], events)
-    if args.annotations:
+    write_csv(output / "timeline.csv", ["frame", "seconds", "mode", "track", "score", "range_m"], events)
+    if annotations:
         fields = ["track", "first_visible", "raw_frame", "confirmed_frame", "raw_distance_m", "confirmed_distance_m", "raw_latency_s", "confirmed_latency_s"]
-        write_csv(args.output / "first_alerts.csv", fields, starts.values())
+        write_csv(output / "first_alerts.csv", fields, starts.values())
     print(f"{frame_index} frames at {fps:.3f} FPS; {len(starts)} labeled tracks")
 
 
@@ -153,4 +161,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.window < 1:
         parser.error("The confirmation window must be positive")
-    render(args)
+    render(**vars(args))
