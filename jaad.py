@@ -18,7 +18,11 @@ def fetch(number):
     target = root / f"{stem}.mp4"
     if not target.exists():
         partial = target.with_suffix(".part")
-        with RemoteZip(ARCHIVE) as archive, archive.open(f"JAAD_clips/{stem}.mp4") as source, partial.open("wb") as output:
+        with (
+            RemoteZip(ARCHIVE) as archive,
+            archive.open(f"JAAD_clips/{stem}.mp4") as source,
+            partial.open("wb") as output,
+        ):
             shutil.copyfileobj(source, output)
         partial.replace(target)
     print(target)
@@ -26,5 +30,12 @@ def fetch(number):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("number", nargs="?", type=int, default=1, choices=range(1, 347), metavar="1..346")
+    parser.add_argument(
+        "number",
+        nargs="?",
+        type=int,
+        default=1,
+        choices=range(1, 347),
+        metavar="1..346",
+    )
     fetch(parser.parse_args().number)

@@ -13,7 +13,9 @@ def load_detector(weights):
 
 
 def detect(model, image, confidence=0.25, size=512):
-    result = model.predict(image, device="cpu", imgsz=size, conf=confidence, classes=[0], verbose=False)[0]
+    result = model.predict(
+        image, device="cpu", imgsz=size, conf=confidence, classes=[0], verbose=False
+    )[0]
     return [(float(box.conf.item()), box.xyxy[0].tolist()) for box in result.boxes]
 
 
@@ -29,7 +31,9 @@ def match(detections, boxes, threshold=0.5):
     remaining = set(range(len(boxes)))
     pairs = []
     for score, predicted in sorted(detections, key=lambda item: -item[0]):
-        index = max(sorted(remaining), key=lambda i: iou(predicted, boxes[i]), default=None)
+        index = max(
+            sorted(remaining), key=lambda i: iou(predicted, boxes[i]), default=None
+        )
         if index is not None and iou(predicted, boxes[index]) >= threshold:
             remaining.remove(index)
             pairs.append((score, predicted, index))

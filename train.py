@@ -20,7 +20,9 @@ def add_rain(image, seed):
     streaks[drops] = 180
     kernel = np.eye(11, dtype=np.float32)
     overlay = cv2.filter2D(streaks, -1, kernel)
-    return np.clip(image.astype(np.float32) * 0.76 + overlay[:, :, None] * 0.35, 0, 255).astype(np.uint8)
+    return np.clip(
+        image.astype(np.float32) * 0.76 + overlay[:, :, None] * 0.35, 0, 255
+    ).astype(np.uint8)
 
 
 def prepare_training(manifest, output, names, rain):
@@ -52,11 +54,17 @@ def prepare_training(manifest, output, names, rain):
                 x1, x2 = max(0, x1), min(w, x2)
                 y1, y2 = max(0, y1), min(h, y2)
                 if x2 > x1 and y2 > y1:
-                    lines.append(f"{class_id} {(x1+x2)/(2*w):.8f} {(y1+y2)/(2*h):.8f} {(x2-x1)/w:.8f} {(y2-y1)/h:.8f}")
-            (labels / Path(row["name"]).with_suffix(".txt")).write_text("\n".join(lines))
+                    lines.append(
+                        f"{class_id} {(x1 + x2) / (2 * w):.8f} {(y1 + y2) / (2 * h):.8f} {(x2 - x1) / w:.8f} {(y2 - y1) / h:.8f}"
+                    )
+            (labels / Path(row["name"]).with_suffix(".txt")).write_text(
+                "\n".join(lines)
+            )
             dev_count += partition == "dev"
             train_count += partition == "fit"
-    config = dict(path=str(output.resolve()), train="images/fit", val="images/dev", names=names)
+    config = dict(
+        path=str(output.resolve()), train="images/fit", val="images/dev", names=names
+    )
     path = output / "dataset.yaml"
     path.write_text(yaml.safe_dump(config))
     return path, train_count, dev_count
@@ -65,27 +73,60 @@ def prepare_training(manifest, output, names, rain):
 def train(args):
     args.output.mkdir(parents=True, exist_ok=False)
     model = load_detector(args.weights)
-    config, fit, dev = prepare_training(args.manifest, args.output / "dataset", model.names, args.rain_augment)
+    config, fit, dev = prepare_training(
+        args.manifest, args.output / "dataset", model.names, args.rain_augment
+    )
     elapsed = []
     phases = [("head", 22, 1), ("unfreeze", 10, args.unfreeze_epochs)]
     for name, frozen, epochs in phases:
         if not epochs:
             continue
         start = time.monotonic()
-        model.train(data=str(config.resolve()), epochs=epochs, freeze=frozen, imgsz=512, batch=2,
-                    device="cpu", workers=0, seed=42, deterministic=True, amp=False, optimizer="AdamW",
-                    lr0=0.001, project=str(args.output.resolve()), name=name, exist_ok=False,
-                    plots=False, mosaic=0, verbose=False)
-        elapsed.append(dict(phase=name, epochs=epochs, frozen=frozen, seconds=round(time.monotonic()-start, 2)))
+        model.train(
+            data=str(config.resolve()),
+            epochs=epochs,
+            freeze=frozen,
+            imgsz=512,
+            batch=2,
+            device="cpu",
+            workers=0,
+            seed=42,
+            deterministic=True,
+            amp=False,
+            optimizer="AdamW",
+            lr0=0.001,
+            project=str(args.output.resolve()),
+            name=name,
+            exist_ok=False,
+            plots=False,
+            mosaic=0,
+            verbose=False,
+        )
+        elapsed.append(
+            dict(
+                phase=name,
+                epochs=epochs,
+                frozen=frozen,
+                seconds=round(time.monotonic() - start, 2),
+            )
+        )
         checkpoint = model.trainer.best
         model = load_detector(checkpoint)
-        log = dict(fit_images=fit, development_images=dev, rain_augmentation=args.rain_augment, phases=elapsed, checkpoint=str(checkpoint.relative_to(args.output.resolve())))
+        log = dict(
+            fit_images=fit,
+            development_images=dev,
+            rain_augmentation=args.rain_augment,
+            phases=elapsed,
+            checkpoint=str(checkpoint.relative_to(args.output.resolve())),
+        )
         (args.output / "timing.json").write_text(json.dumps(log, indent=2) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--manifest", type=Path, default=Path("data/train/manifest.json"))
+    parser.add_argument(
+        "--manifest", type=Path, default=Path("data/train/manifest.json")
+    )
     parser.add_argument("--weights", default="weights/yolov8n.pt")
     parser.add_argument("--output", type=Path, default=Path("artifacts/training"))
     parser.add_argument("--rain-augment", action="store_true")

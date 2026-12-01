@@ -11,7 +11,9 @@ def fetch():
     target = Path("weights/yolov8n.pt")
     download(URL, target)
     if hashlib.sha256(target.read_bytes()).hexdigest() != DIGEST:
-        raise ValueError(f"Unexpected YOLOv8n file at {target}. Check the file before running inference.")
+        raise ValueError(
+            f"Unexpected YOLOv8n file at {target}. Check the file before running inference."
+        )
     print(f"Verified {target}")
 
 

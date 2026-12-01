@@ -41,20 +41,52 @@ def evaluate(args):
             distance = range_metres(box, image.shape[1])
             if index is not None:
                 cell["distances"].append(distance)
-            details.append(dict(**common, result=status, confidence=round(score, 5), distance_m=round(distance, 3), box=box))
+            details.append(
+                dict(
+                    **common,
+                    result=status,
+                    confidence=round(score, 5),
+                    distance_m=round(distance, 3),
+                    box=box,
+                )
+            )
         for index in missed:
-            details.append(dict(**common, result="fn", confidence=None, distance_m=None, box=row["boxes"][index]))
+            details.append(
+                dict(
+                    **common,
+                    result="fn",
+                    confidence=None,
+                    distance_m=None,
+                    box=row["boxes"][index],
+                )
+            )
     groups = []
     for (weather, light), cell in sorted(counts.items()):
         distances = cell.pop("distances")
         tp, fp, fn = cell["tp"], cell["fp"], cell["fn"]
         middle = median(distances) if distances else None
-        groups.append(dict(weather=weather, light=light, **cell, precision=ratio(tp, tp+fp),
-                           recall=ratio(tp, tp+fn), median_distance_m=middle,
-                           median_warning_s=ratio(middle, 13.4112) if middle is not None else None))
+        groups.append(
+            dict(
+                weather=weather,
+                light=light,
+                **cell,
+                precision=ratio(tp, tp + fp),
+                recall=ratio(tp, tp + fn),
+                median_distance_m=middle,
+                median_warning_s=ratio(middle, 13.4112) if middle is not None else None,
+            )
+        )
     write_csv(args.output / "conditions.csv", groups[0].keys(), groups)
-    write_csv(args.output / "detections.csv", ["name", "weather", "light", "result", "confidence", "distance_m", "box"], details)
-    write_csv(args.output / "images.csv", ["name", "weather", "light"], ({k:r[k] for k in ("name","weather","light")} for r in records))
+    write_csv(
+        args.output / "detections.csv",
+        ["name", "weather", "light", "result", "confidence", "distance_m", "box"],
+        details,
+    )
+    write_csv(
+        args.output / "images.csv",
+        ["name", "weather", "light"],
+        ({k: r[k] for k in ("name", "weather", "light")} for r in records),
+    )
     print(f"Evaluated {len(records)} images. Results in {args.output}")
 
 

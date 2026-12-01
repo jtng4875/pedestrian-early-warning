@@ -12,7 +12,16 @@ REVISION = "8815413186fa94069e0ea8a384453476d576dda8"
 BASE = f"https://huggingface.co/datasets/dronefreak/BDD100K/resolve/{REVISION}/data/images_100k/100k"
 WEATHER = ("clear", "rainy", "snowy")
 LIGHT = ("daytime", "night")
-COCO_IDS = {"person": 0, "bike": 1, "car": 2, "motor": 3, "bus": 5, "train": 6, "truck": 7, "traffic light": 9}
+COCO_IDS = {
+    "person": 0,
+    "bike": 1,
+    "car": 2,
+    "motor": 3,
+    "bus": 5,
+    "train": 6,
+    "truck": 7,
+    "traffic light": 9,
+}
 
 
 def download(url, target):
@@ -31,7 +40,7 @@ def download(url, target):
             partial.unlink(missing_ok=True)
             if attempt == 3:
                 raise
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)
 
 
 def build(split, per_cell, seed):
@@ -67,7 +76,9 @@ def build(split, per_cell, seed):
                 objects = row["objects"]
                 boxes = []
                 training_labels = []
-                for category, (x, y, w, h) in zip(objects["category"], objects["bbox"], strict=True):
+                for category, (x, y, w, h) in zip(
+                    objects["category"], objects["bbox"], strict=True
+                ):
                     if category not in COCO_IDS or w <= 0 or h <= 0:
                         continue
                     box = [x, y, x + w, y + h]
@@ -75,7 +86,12 @@ def build(split, per_cell, seed):
                         boxes.append(box)
                     if split == "train":
                         training_labels.append([COCO_IDS[category], box])
-                sample = dict(name=name, weather=row["weather"], light=row["timeofday"], boxes=boxes)
+                sample = dict(
+                    name=name,
+                    weather=row["weather"],
+                    light=row["timeofday"],
+                    boxes=boxes,
+                )
                 if split == "train":
                     sample["training_labels"] = training_labels
                 samples.append(sample)

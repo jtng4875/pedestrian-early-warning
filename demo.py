@@ -20,7 +20,10 @@ def visible_tracks(xml):
         if track.get("label") not in {"ped", "pedestrian"}:
             continue
         for box in track.findall("box"):
-            if box.get("outside") == "1" or box.findtext("attribute[@name='occlusion']") == "full":
+            if (
+                box.get("outside") == "1"
+                or box.findtext("attribute[@name='occlusion']") == "full"
+            ):
                 continue
             coords = [float(box.attrib[k]) for k in ("xtl", "ytl", "xbr", "ybr")]
             identity = box.findtext("attribute[@name='id']")
@@ -48,9 +51,13 @@ class TrackHistory:
                 self.next_id += 1
             else:
                 key = ids[index]
-            history = (self.last.get(key, []) + [box])[-self.window:]
+            history = (self.last.get(key, []) + [box])[-self.window :]
             active[key] = history
-            smooth = [median(axis) for axis in zip(*history)] if len(history) == self.window else None
+            smooth = (
+                [median(axis) for axis in zip(*history)]
+                if len(history) == self.window
+                else None
+            )
             tracked.append((key, score, box, smooth))
         self.last = active
         return tracked
@@ -60,15 +67,28 @@ def paint(view, box, label, color):
     x, y, right, bottom = (round(v) for v in box)
     cv2.rectangle(view, (x, y), (right, bottom), color, 3)
     point = (max(0, x), max(65, y - 6))
-    cv2.putText(view, label, point, cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4, cv2.LINE_AA)
-    cv2.putText(view, label, point, cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2, cv2.LINE_AA)
+    cv2.putText(
+        view, label, point, cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4, cv2.LINE_AA
+    )
+    cv2.putText(
+        view, label, point, cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2, cv2.LINE_AA
+    )
 
 
 def panel(image, title):
     h, w = image.shape[:2]
     view = cv2.resize(image, (640, 2 * round(320 * h / w)))
     cv2.rectangle(view, (0, 0), (640, 36), (30, 30, 30), -1)
-    cv2.putText(view, title, (12, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.putText(
+        view,
+        title,
+        (12, 25),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.58,
+        (255, 255, 255),
+        1,
+        cv2.LINE_AA,
+    )
     return view
 
 
@@ -94,21 +114,46 @@ def render(video, annotations, weights, window, output):
             tracked = tracks.update(detect(model, frame))
             frame_labels = truth[frame_index]
             for identity, _ in frame_labels:
-                starts.setdefault(identity, dict(track=identity, first_visible=frame_index, raw_frame=None, confirmed_frame=None,
-                                                  raw_distance_m=None, confirmed_distance_m=None))
+                starts.setdefault(
+                    identity,
+                    dict(
+                        track=identity,
+                        first_visible=frame_index,
+                        raw_frame=None,
+                        confirmed_frame=None,
+                        raw_distance_m=None,
+                        confirmed_distance_m=None,
+                    ),
+                )
             raw_view = frame.copy()
             smooth_view = frame.copy()
-            for mode, view, color in [("raw", raw_view, (90, 220, 250)), ("confirmed", smooth_view, (120, 240, 120))]:
+            for mode, view, color in [
+                ("raw", raw_view, (90, 220, 250)),
+                ("confirmed", smooth_view, (120, 240, 120)),
+            ]:
                 detections = []
                 for key, score, box, smooth in tracked:
                     coords = box if mode == "raw" else smooth
                     if coords is None:
                         continue
                     distance = range_metres(coords, width)
-                    paint(view, coords, f"{key}  {score:.2f}  {distance/0.3048:.0f} ft  {distance/13.4112:.1f}s", color)
+                    paint(
+                        view,
+                        coords,
+                        f"{key}  {score:.2f}  {distance / 0.3048:.0f} ft  {distance / 13.4112:.1f}s",
+                        color,
+                    )
                     detections.append((score, coords))
-                    events.append(dict(frame=frame_index, seconds=round(frame_index/fps, 4), mode=mode, track=key,
-                                       score=round(score, 4), range_m=round(distance, 3)))
+                    events.append(
+                        dict(
+                            frame=frame_index,
+                            seconds=round(frame_index / fps, 4),
+                            mode=mode,
+                            track=key,
+                            score=round(score, 4),
+                            range_m=round(distance, 3),
+                        )
+                    )
                 pairs, _ = match(detections, [box for _, box in frame_labels])
                 for _, coords, matched in pairs:
                     if matched is None:
@@ -116,12 +161,26 @@ def render(video, annotations, weights, window, output):
                     record = starts[frame_labels[matched][0]]
                     if record[mode + "_frame"] is None:
                         record[mode + "_frame"] = frame_index
-                        record[mode + "_distance_m"] = round(range_metres(coords, width), 3)
-            composed = np.hstack([panel(raw_view, "YOLOv8n | raw detections"),
-                                  panel(smooth_view, f"{window}-frame confirmation | estimated range at 30 mph")])
+                        record[mode + "_distance_m"] = round(
+                            range_metres(coords, width), 3
+                        )
+            composed = np.hstack(
+                [
+                    panel(raw_view, "YOLOv8n | raw detections"),
+                    panel(
+                        smooth_view,
+                        f"{window}-frame confirmation | estimated range at 30 mph",
+                    ),
+                ]
+            )
             if writer is None:
                 h, w = composed.shape[:2]
-                writer = cv2.VideoWriter(str(output / "render.tmp.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+                writer = cv2.VideoWriter(
+                    str(output / "render.tmp.mp4"),
+                    cv2.VideoWriter_fourcc(*"mp4v"),
+                    fps,
+                    (w, h),
+                )
                 if not writer.isOpened():
                     raise RuntimeError("Could not open the MP4 writer")
             writer.write(composed)
@@ -135,18 +194,55 @@ def render(video, annotations, weights, window, output):
     if annotations and max(truth, default=-1) >= frame_index:
         raise ValueError("Annotations extend past the end of the decoded video")
     converted = output / "comparison.tmp.mp4"
-    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-y", "-i",
-                    str(output / "render.tmp.mp4"), "-an", "-c:v", "libx264", "-crf", "23",
-                    "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(converted)], check=True)
+    subprocess.run(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(),
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(output / "render.tmp.mp4"),
+            "-an",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "23",
+            "-preset",
+            "veryfast",
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+            str(converted),
+        ],
+        check=True,
+    )
     converted.replace(output / "comparison.mp4")
     (output / "render.tmp.mp4").unlink()
     for record in starts.values():
         for mode in ("raw", "confirmed"):
             first = record[mode + "_frame"]
-            record[mode + "_latency_s"] = round((first-record["first_visible"])/fps, 4) if first is not None else None
-    write_csv(output / "timeline.csv", ["frame", "seconds", "mode", "track", "score", "range_m"], events)
+            record[mode + "_latency_s"] = (
+                round((first - record["first_visible"]) / fps, 4)
+                if first is not None
+                else None
+            )
+    write_csv(
+        output / "timeline.csv",
+        ["frame", "seconds", "mode", "track", "score", "range_m"],
+        events,
+    )
     if annotations:
-        fields = ["track", "first_visible", "raw_frame", "confirmed_frame", "raw_distance_m", "confirmed_distance_m", "raw_latency_s", "confirmed_latency_s"]
+        fields = [
+            "track",
+            "first_visible",
+            "raw_frame",
+            "confirmed_frame",
+            "raw_distance_m",
+            "confirmed_distance_m",
+            "raw_latency_s",
+            "confirmed_latency_s",
+        ]
         write_csv(output / "first_alerts.csv", fields, starts.values())
     print(f"{frame_index} frames at {fps:.3f} FPS; {len(starts)} labeled tracks")
 
