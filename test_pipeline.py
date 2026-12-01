@@ -1,7 +1,22 @@
+import tokenize
 import unittest
+from pathlib import Path
 
 from demo import TrackHistory
 from vision import match, range_metres
+
+
+class SourceStyleTests(unittest.TestCase):
+    def test_application_sources_have_no_comments(self):
+        root = Path(__file__).resolve().parent
+        for path in sorted(root.glob("*.py")):
+            with self.subTest(source=path.name), path.open("rb") as source:
+                comments = [
+                    item.start
+                    for item in tokenize.tokenize(source.readline)
+                    if item.type == tokenize.COMMENT
+                ]
+                self.assertEqual(comments, [])
 
 
 class DetectionTests(unittest.TestCase):

@@ -65,13 +65,30 @@ class TrackHistory:
 
 def paint(view, box, label, color):
     x, y, right, bottom = (round(v) for v in box)
-    cv2.rectangle(view, (x, y), (right, bottom), color, 3)
-    point = (max(0, x), max(65, y - 6))
-    cv2.putText(
-        view, label, point, cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 4, cv2.LINE_AA
+    scale = view.shape[1] / 640
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    stroke = max(1, round(1.25 * scale))
+    padding = max(2, round(3 * scale))
+    (width, height), baseline = cv2.getTextSize(label, font, 0.48 * scale, stroke)
+    left = max(0, min(x, view.shape[1] - width - 2 * padding))
+    top = max(round(38 * scale), y - height - baseline - 2 * padding)
+    cv2.rectangle(view, (x, y), (right, bottom), color, stroke)
+    cv2.rectangle(
+        view,
+        (left, top),
+        (left + width + 2 * padding, top + height + baseline + 2 * padding),
+        (25, 25, 25),
+        -1,
     )
     cv2.putText(
-        view, label, point, cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2, cv2.LINE_AA
+        view,
+        label,
+        (left + padding, top + padding + height),
+        font,
+        0.48 * scale,
+        color,
+        stroke,
+        cv2.LINE_AA,
     )
 
 
