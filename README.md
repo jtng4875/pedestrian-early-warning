@@ -2,6 +2,8 @@
 
 How much pedestrian warning does a dashcam detector provide in daylight and at night? This CPU experiment compares YOLOv8n against labeled BDD100K images and measures first-alert timing on two JAAD clips. Under clear skies, the pretrained detector found **35 of 124** pedestrians in daylight and **18 of 125** at night on the reserved validation sample. The estimated median range for those matched detections was about 37 ft in both groups. Counting misses changes the interpretation.
 
+On all 768 reserved images, fine-tuning matched two additional pedestrians (187 versus 185) and produced 25 additional false positives (79 versus 54). The demo uses the pretrained model.
+
 ![Day and night pedestrian recall and median matched range across clear, rainy and snowy conditions](results/validation/day-night.png)
 
 [Experiment results](results/README.md) · [Daytime demo video](results/jaad/daytime-demo.mp4) · [Dataset notices](DATA-NOTICES.md)

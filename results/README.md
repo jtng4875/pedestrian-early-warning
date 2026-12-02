@@ -41,6 +41,17 @@ The independent 640 px annotation command was also exercised on BDD image `b29c2
 
 [Pretrained pilot](baseline/conditions.csv) · [Initial attempt](initial-tune/conditions.csv) · [COCO-label transfer](transfer/conditions.csv) · [Rain augmentation](rain/conditions.csv)
 
+## Larger training run
+
+The full run used 2,400 fitting and 600 development images, the COCO-label transfer setup, and ordinary training transforms. It took 410 s for head, 486 s for unfreeze on the sandbox CPU. Both checkpoints in the table were scored with identical settings on the same 768 reserved images.
+
+| Model | True positives | False positives | Missed pedestrians | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pretrained COCO YOLOv8n | 185 | 54 | 655 | 77.4% | 22.0% |
+| Fine-tuned YOLOv8n | 187 | 79 | 653 | 70.3% | 22.3% |
+
+[Image assignments](full-training/assignments.csv) · [Fine-tuned condition scores](full-training/conditions.csv) · [Training times](full-training/timing.json) · [Checkpoint digest](full-training/checkpoint.sha256)
+
 ## Warning distance and alert timing
 
 With square pixels, an assumed 90° horizontal field of view, and nominal person height 1.70 m, focal length is half the original image width in pixels. Estimated distance in metres is focal length times assumed person height divided by detected box height in pixels. Divide by 13.4112 m/s for estimated travel time at 30 mph (48.3 km/h). A 20% field-of-view change to 72° or 108° changes the distance estimate by approximately +38% or −27%. Occlusion, partial boxes, body height and unknown camera calibration also affect range. This experiment does not measure braking or actual vehicle speed.
